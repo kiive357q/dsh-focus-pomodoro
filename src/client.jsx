@@ -131,6 +131,7 @@ function FocusPanel({ audio, turnChimeRef, onClose }) {
           <select value={ambient} onChange={(e) => changeAmbient(e.target.value)}>
             <option value="off">Off</option>
             <option value="brown">Brown Noise</option>
+            <option value="pink">Pink Noise</option>
             <option value="rain">Soft Rain</option>
             <option value="drone">Warm Drone</option>
           </select>
@@ -148,7 +149,11 @@ function FocusPanel({ audio, turnChimeRef, onClose }) {
 
       {stats && (
         <div className="fp-stats">
-          <div>Today: <b>{stats.todayMinutes}m</b> · Streak: <b>{stats.streakDays}d</b> · Total: <b>{stats.totalMinutes}m</b></div>
+          <div className="fp-row" style={{ justifyContent: 'space-between' }}>
+            <span>Today: <b>{stats.todayMinutes}/{stats.dailyGoalMinutes}m</b> ({stats.goalProgressPct}%) · Streak: <b>{stats.streakDays}d</b></span>
+            <a href="/focus-api/export" download="focus-sessions.csv" style={{ color: '#93c5fd', fontSize: 10 }}>CSV ↗</a>
+          </div>
+          <div className="fp-bar"><i style={{ width: `${stats.goalProgressPct}%` }} /></div>
           <div className="fp-bars">
             {(stats.last7Days || []).map((d) => (
               <div key={d.day} className="fp-day" title={`${d.day}: ${d.minutes} min`}>

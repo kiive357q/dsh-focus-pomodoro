@@ -16,7 +16,20 @@ export function isoDay(date = new Date()) {
   return `${y}-${m}-${d}`;
 }
 
-export function computeStats(sessions, now = new Date()) {
+export function sessionsToCsv(sessions) {
+  const esc = (v) => {
+    let s = String(v ?? '').replace(/\r?\n/g, ' ');
+    if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+    return /[",]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const rows = ['id,completedAt,day,minutes,kind,label'];
+  for (const s of Array.isArray(sessions) ? sessions : []) {
+    rows.push([esc(s.id), esc(s.completedAt), esc(s.day), esc(s.minutes), esc(s.kind || 'focus'), esc(s.label)].join(','));
+  }
+  return rows.join('\n') + '\n';
+}
+
+export function computeStats(sessions, now = new Date(), dailyGoalMinutes = 120) {
   const today = isoDay(now);
   const byDay = new Map();
   let totalMinutes = 0;
@@ -45,9 +58,13 @@ export function computeStats(sessions, now = new Date()) {
     cursor.setDate(cursor.getDate() - 1);
   }
 
+  const goal = Math.max(15, Math.min(720, Math.round(Number(dailyGoalMinutes) || 120)));
+  const todayMinutes = byDay.get(today) || 0;
   return {
     today,
-    todayMinutes: byDay.get(today) || 0,
+    todayMinutes,
+    dailyGoalMinutes: goal,
+    goalProgressPct: Math.min(100, Math.round((todayMinutes / goal) * 100)),
     totalMinutes,
     totalSessions: sessions.length,
     streakDays,

@@ -46,7 +46,19 @@ test('host plugin persists focus logs, exposes /focus-api, and registers /focus-
 
     const statsCmd = await cmds.get('focus-stats').handler();
     assert.equal(statsCmd.kind, 'success');
-    assert.ok(statsCmd.text.includes('Today: 30 min'));
+    assert.ok(statsCmd.text.includes('Today: 30/120 min'));
+
+    const goalCmd = await cmds.get('focus-goal').handler({ rawInput: '60' });
+    assert.equal(goalCmd.kind, 'success');
+    assert.ok(goalCmd.text.includes('50%'));
+
+    let csvCode, csvBody;
+    await route.handler(
+      { method: 'GET', url: '/focus-api/export' },
+      { writeHead: (c) => { csvCode = c; }, end: (v) => { csvBody = String(v); } },
+    );
+    assert.equal(csvCode, 200);
+    assert.ok(csvBody.includes('Architecture Refactor'));
 
     let status, body;
     const req = Readable.from([Buffer.from(JSON.stringify({ minutes: 25, label: 'Review' }))]);

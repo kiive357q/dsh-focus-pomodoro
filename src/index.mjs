@@ -1,4 +1,4 @@
-import { computeStats, isoDay, loadSessions, saveSessions } from './focus-store.mjs';
+import { computeStats, isoDay, loadSessions, saveSessions, sessionsToCsv } from './focus-store.mjs';
 
 export const name = 'focus-pomodoro';
 export const inject = ['webServer'];
@@ -37,6 +37,7 @@ async function readJsonBody(req, maxBytes = 32 * 1024) {
 
 export async function apply(ctx) {
   let sessions = await loadSessions();
+  let dailyGoalMinutes = 120;
 
   const logSession = async ({ minutes, label = 'Deep Work', kind = 'focus' }) => {
     const mins = Math.max(1, Math.min(240, Math.round(Number(minutes) || 25)));
@@ -50,7 +51,7 @@ export async function apply(ctx) {
     };
     sessions.push(entry);
     sessions = await saveSessions(sessions);
-    return { entry, stats: computeStats(sessions) };
+    return { entry, stats: computeStats(sessions, new Date(), dailyGoalMinutes) };
   };
 
   ctx.effect(() => ctx.webServer.register({
@@ -62,7 +63,23 @@ export async function apply(ctx) {
         const sub = url.pathname.slice('/focus-api'.length) || '/';
 
         if (req.method === 'GET' && sub === '/stats') {
-          sendJson(res, 200, { ok: true, ...computeStats(sessions) });
+          sendJson(res, 200, { ok: true, ...computeStats(sessions, new Date(), dailyGoalMinutes) });
+          return;
+        }
+        if (req.method === 'POST' && sub === '/goal') {
+          const body = await readJsonBody(req);
+          dailyGoalMinutes = Math.max(15, Math.min(720, Math.round(Number(body.minutes) || 120)));
+          sendJson(res, 200, { ok: true, ...computeStats(sessions, new Date(), dailyGoalMinutes) });
+          return;
+        }
+        if (req.method === 'GET' && sub === '/export') {
+          const csv = sessionsToCsv(sessions);
+          res.writeHead(200, {
+            'Content-Type': 'text/csv; charset=utf-8',
+            'Content-Length': Buffer.byteLength(csv),
+            'Content-Disposition': 'attachment; filename="focus-sessions.csv"',
+          });
+          res.end(csv);
           return;
         }
         if (req.method === 'POST' && sub === '/log') {
@@ -73,7 +90,7 @@ export async function apply(ctx) {
         }
         if (req.method === 'DELETE' && sub === '/history') {
           sessions = await saveSessions([]);
-          sendJson(res, 200, { ok: true, ...computeStats(sessions) });
+          sendJson(res, 200, { ok: true, ...computeStats(sessions, new Date(), dailyGoalMinutes) });
           return;
         }
         sendJson(res, 404, { ok: false, error: `Unknown endpoint: ${sub}` });
@@ -91,14 +108,29 @@ export async function apply(ctx) {
       name: 'focus-stats',
       description: 'Show today focus minutes, total sessions, and active streak (zero tokens)',
       handler: async () => {
-        const s = computeStats(sessions);
+        const s = computeStats(sessions, new Date(), dailyGoalMinutes);
         const bars = s.last7Days.map((d) => `${d.day.slice(5)}: ${d.minutes}m`).join(' | ');
         return {
           kind: 'success',
-          text: `Focus Stats · Today: ${s.todayMinutes} min · Streak: ${s.streakDays} day(s) · Total: ${s.totalMinutes} min (${s.totalSessions} sessions)\nLast 7d: ${bars}`,
+          text: `Focus Stats · Today: ${s.todayMinutes}/${s.dailyGoalMinutes} min (${s.goalProgressPct}%) · Streak: ${s.streakDays} day(s) · Total: ${s.totalMinutes} min (${s.totalSessions} sessions)\nLast 7d: ${bars}`,
         };
       },
     }), 'focus-pomodoro: /focus-stats');
+
+    cmdCtx.effect(() => commands.register({
+      name: 'focus-goal',
+      description: 'Set daily deep-work focus goal in minutes (15-720): /focus-goal 120',
+      input: '<minutes>',
+      handler: async (inv) => {
+        const mins = Number(String(inv?.rawInput ?? '').trim());
+        if (!Number.isFinite(mins) || mins < 15 || mins > 720) {
+          return { kind: 'error', text: 'Usage: /focus-goal <minutes between 15 and 720>' };
+        }
+        dailyGoalMinutes = Math.round(mins);
+        const s = computeStats(sessions, new Date(), dailyGoalMinutes);
+        return { kind: 'success', text: `Daily focus goal set to ${dailyGoalMinutes} min (${s.todayMinutes}m done today, ${s.goalProgressPct}%).` };
+      },
+    }), 'focus-pomodoro: /focus-goal');
 
     cmdCtx.effect(() => commands.register({
       name: 'focus-log',

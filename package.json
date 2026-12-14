@@ -1,7 +1,7 @@
 {
   "name": "dsh-focus-pomodoro",
-  "version": "0.1.0",
-  "description": "Deep-work Pomodoro timer, procedural Web Audio ambient soundscapes (brown noise, rain, drone), automatic agent turn-end chime, and streak tracker for DeepSeek Harness.",
+  "version": "0.2.0",
+  "description": "Deep-work Pomodoro timer, procedural Web Audio ambient soundscapes (brown/pink noise, rain, drone), daily goal tracker, CSV export, automatic agent turn-end chime & /focus-goal for DeepSeek Harness.",
   "type": "module",
   "main": "lib/index.js",
   "exports": {

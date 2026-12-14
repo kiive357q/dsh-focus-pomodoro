@@ -39,23 +39,31 @@ export function createAudioEngine() {
     masterGain = gain;
     activeNodes.push(gain);
 
-    if (mode === 'brown' || mode === 'rain') {
+    if (mode === 'brown' || mode === 'rain' || mode === 'pink') {
       const length = ac.sampleRate * 3;
       const buffer = ac.createBuffer(1, length, ac.sampleRate);
       const data = buffer.getChannelData(0);
       let last = 0;
+      let b0 = 0, b1 = 0, b2 = 0;
       for (let i = 0; i < length; i += 1) {
         const white = Math.random() * 2 - 1;
-        last = (last + 0.02 * white) / 1.02;
-        data[i] = mode === 'brown' ? last * 3.0 : (white * 0.25 + last * 1.4);
+        if (mode === 'pink') {
+          b0 = 0.99765 * b0 + white * 0.099046;
+          b1 = 0.96300 * b1 + white * 0.2965164;
+          b2 = 0.57000 * b2 + white * 1.0526913;
+          data[i] = (b0 + b1 + b2 + white * 0.1848) * 0.12;
+        } else {
+          last = (last + 0.02 * white) / 1.02;
+          data[i] = mode === 'brown' ? last * 3.0 : (white * 0.25 + last * 1.4);
+        }
       }
       const src = ac.createBufferSource();
       src.buffer = buffer;
       src.loop = true;
 
       const filter = ac.createBiquadFilter();
-      filter.type = mode === 'brown' ? 'lowpass' : 'bandpass';
-      filter.frequency.value = mode === 'brown' ? 320 : 1200;
+      filter.type = mode === 'brown' ? 'lowpass' : mode === 'pink' ? 'lowpass' : 'bandpass';
+      filter.frequency.value = mode === 'brown' ? 320 : mode === 'pink' ? 1600 : 1200;
       filter.Q.value = mode === 'brown' ? 0.7 : 0.45;
 
       src.connect(filter);
